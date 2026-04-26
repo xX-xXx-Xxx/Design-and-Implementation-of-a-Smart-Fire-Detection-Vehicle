@@ -1,55 +1,139 @@
-# Prerequisites
-*.d
+#include <SoftwareSerial.h>
+#include <Servo.h>
 
-# Object files
-*.o
-*.ko
-*.obj
-*.elf
+SoftwareSerial BT(10, 11); // RX, TX
 
-# Linker output
-*.ilk
-*.map
-*.exp
+char data;
 
-# Precompiled Headers
-*.gch
-*.pch
+// Motor pins
+#define ENA 8
+#define ENB 3
+#define IN1 6
+#define IN2 7
+#define IN3 5
+#define IN4 4
 
-# Libraries
-*.lib
-*.a
-*.la
-*.lo
+// Components
+#define FLAME_PIN 2
+#define BUZZER 12
+#define SERVO_PIN 9
+#define PUMP 13   
 
-# Shared objects (inc. Windows DLLs)
-*.dll
-*.so
-*.so.*
-*.dylib
+Servo myServo;
 
-# Executables
-*.exe
-*.out
-*.app
-*.i*86
-*.x86_64
-*.hex
+int speedValue = 200;
 
-# Debug files
-*.dSYM/
-*.su
-*.idb
-*.pdb
+void stopCar() {
+  digitalWrite(IN1, LOW);
+  digitalWrite(IN2, LOW);
+  digitalWrite(IN3, LOW);
+  digitalWrite(IN4, LOW);
+}
 
-# Kernel Module Compile Results
-*.mod*
-*.cmd
-.tmp_versions/
-modules.order
-Module.symvers
-Mkfile.old
-dkms.conf
+void setup() {
+  Serial.begin(9600);
+  BT.begin(9600);
 
-# debug information files
-*.dwo
+  pinMode(IN1, OUTPUT);
+  pinMode(IN2, OUTPUT);
+  pinMode(IN3, OUTPUT);
+  pinMode(IN4, OUTPUT);
+  pinMode(ENA, OUTPUT);
+  pinMode(ENB, OUTPUT);
+
+  pinMode(FLAME_PIN, INPUT);
+  pinMode(BUZZER, OUTPUT);
+  pinMode(PUMP, OUTPUT);   
+
+  digitalWrite(PUMP, LOW); // pump OFF
+
+  myServo.attach(SERVO_PIN);
+  myServo.write(90);
+
+  analogWrite(ENA, speedValue);
+  analogWrite(ENB, speedValue);
+
+  Serial.println("System Ready");
+}
+
+void loop() {
+
+  //  Fire Detection
+  if (digitalRead(FLAME_PIN) == HIGH) {
+
+    stopCar();
+    digitalWrite(BUZZER, HIGH);
+    digitalWrite(PUMP, HIGH);   
+
+    // Servo scanning
+    for (int pos = 60; pos <= 120; pos++) {
+      myServo.write(pos);
+      delay(10);
+    }
+    for (int pos = 120; pos >= 60; pos--) {
+      myServo.write(pos);
+      delay(10);
+    }
+
+    Serial.println(" FIRE DETECTED!");
+    return;
+  } else {
+    digitalWrite(BUZZER, LOW);
+    digitalWrite(PUMP, LOW);  
+  }
+ Bluetooth Control
+  if (BT.available() > 0) {
+    data = BT.read();
+
+    switch (data) {
+      case 'F':
+        digitalWrite(IN1, HIGH);
+        digitalWrite(IN2, LOW);
+        digitalWrite(IN3, LOW);
+        digitalWrite(IN4, HIGH);
+        break;
+
+      case 'B':
+        digitalWrite(IN1, LOW);
+        digitalWrite(IN2, HIGH);
+        digitalWrite(IN3, HIGH);
+        digitalWrite(IN4, LOW);
+        break;
+
+      case 'R':
+        digitalWrite(IN1, HIGH);
+        digitalWrite(IN2, LOW);
+        digitalWrite(IN3, HIGH);
+        digitalWrite(IN4, LOW);
+        break;
+
+      case 'L':
+        digitalWrite(IN1, LOW);
+        digitalWrite(IN2, HIGH);
+        digitalWrite(IN3, LOW);
+        digitalWrite(IN4, HIGH);
+        break;
+
+      case 'S':
+        stopCar();
+        break;
+
+      case '+':
+        speedValue = min(speedValue + 25, 255);
+        analogWrite(ENA, speedValue);
+        analogWrite(ENB, speedValue);
+        break;
+
+      case '-':
+        speedValue = max(speedValue - 25, 0);
+        analogWrite(ENA, speedValue);
+        analogWrite(ENB, speedValue);
+        break;
+    }
+
+    Serial.print("Command: ");
+    Serial.print(data);
+    Serial.print(" | Speed: ");
+    Serial.println(speedValue);
+  }
+}
